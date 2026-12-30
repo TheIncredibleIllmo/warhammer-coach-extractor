@@ -20,6 +20,15 @@ class AskTests(unittest.TestCase):
         chunks = [("a", "move the unit"), ("b", "charge roll charge roll"), ("c", "shoot")]
         self.assertEqual(ask.search("charge roll", chunks, 2), [("b", "charge roll charge roll")])
 
+    def test_search_gives_no_more_than_the_limit(self):
+        chunks = [("a", "charge"), ("b", "charge roll"), ("c", "charge again")]
+        self.assertEqual(2, len(ask.search("charge", chunks, 2)))
+
+    def test_search_without_a_match_is_empty(self):
+        chunks = [("a", "charge"), ("b", "charge roll"), ("c", "charge again")]
+        self.assertEqual([], ask.search("morale", chunks, 2))
+
+
     def test_load_chunks_skips_other_factions(self):
         with tempfile.TemporaryDirectory() as name:
             folder = Path(name)
