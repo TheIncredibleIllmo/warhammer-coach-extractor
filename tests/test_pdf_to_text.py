@@ -27,12 +27,14 @@ class PdfToTextTests(unittest.TestCase):
             pdf_to_text.main()
         return run, output.getvalue()
 
-    def test_saves_the_text_in_the_chosen_folder(self):
+    def test_reads_the_pdf_into_the_chosen_folder(self):
         pdf_path = self.top / "My Rules.pdf"
         pdf_path.parent.mkdir(parents=True, exist_ok=True)
         pdf_path.write_bytes(b"x")
         run, printed = self.run_main(str(pdf_path), "core-rules")
-        self.assertEqual(run.call_args.args[0][-1], str(self.top / "data/core-rules/My Rules.txt"))
+        run.assert_called_once_with(
+            ["osascript", "-l", "JavaScript", "-e", pdf_to_text.EXTRACT,
+             str(pdf_path), str(self.top / "data/core-rules/My Rules.txt")], check=True)
         self.assertTrue((self.top / "data/core-rules").exists())
         self.assertIn("My Rules.txt", printed)
 
