@@ -1,61 +1,72 @@
-# warhammer-coach
+# 🛡️ Warhammer Coach
 
-Ask a local [Ollama](https://ollama.com) model about your own Warhammer 40,000 rules,
-and turn photos of datasheets into text files. Everything runs on your Mac.
+A local, privacy-focused assistant for Warhammer 40,000 (11th Edition) rules and datasheets.
 
-This is an unofficial fan tool, not endorsed by Games Workshop. It contains no rules
-or game data: you bring files from books and downloads you own. Keep them private.
+This tool allows you to:
+- **Ask questions** about rules using a local LLM (Ollama).
+- **Convert PDFs** to structured text files.
+- **Extract data** from photos of printed datasheets.
 
-## Requirements
+> [!IMPORTANT]
+> **Privacy First:** This is an unofficial fan tool. It contains no game data; you provide the files from your own books and downloads. Your data remains local and is never uploaded.
 
-- macOS with the Xcode Command Line Tools (`xcode-select --install`)
-- Python 3.9 or later (no extra packages)
-- Ollama running, with `ollama pull gemma4:12b`
+## 🚀 Getting Started
 
-## Your files
+### Prerequisites
+- **OS:** macOS
+- **Tools:** Xcode Command Line Tools (`xcode-select --install`)
+- **Python:** 3.9+
+- **Model:** [Ollama](https://ollama.com) running with `gemma4:12b`
+  ```bash
+  ollama pull gemma4:12b
+  ```
 
-The scripts read `~/Downloads/40k-core-rules-text` if it exists, otherwise `data/` in
-this repo, or the folder in `WH_DATA`. Either way the layout is:
+## 📂 Data Management
 
-    core-rules/
-    space-marines/       (datasheets/ inside)
-    custodes/            (datasheets/ inside)
-    imperial-knights/    (datasheets/ inside)
+The script looks for your rules in the following order:
+1. `~/Downloads/40k-core-rules-text`
+2. `data/` (within this repository)
+3. The directory defined in `WH_DATA`.
 
-Git ignores everything you add there, so rules and datasheets are never uploaded.
+The expected folder structure is:
+```text
+.
+├── core-rules/
+├── space-marines/       (datasheets/ inside)
+├── custodes/            (datasheets/ inside)
+└── imperial-knights/    (datasheets/ inside)
+```
+*Note: `.gitignore` ensures that any files added to these folders are never tracked by Git.*
 
-To turn a downloaded PDF into text:
+## 🛠️ Usage
 
-    python3 pdf_to_text.py ~/Downloads/faction-pack.pdf custodes
+### 📄 PDF to Text
+Convert a downloaded faction pack into searchable text:
+```bash
+python3 pdf_to_text.py ~/Downloads/faction-pack.pdf custodes
+```
 
-## Add datasheets from photos
+### 📸 Extract from Photos
+Turn photos of printed datasheets into structured text:
+```bash
+python3 extract_datasheet.py ~/Downloads/datasheet-photos
+```
+* **Tip:** Take flat, well-lit photos of one side per image.
+* **Merging:** Front and back are merged automatically if they show the same unit name.
+* **Verification:** The tool marks values for review (`CHECK`) and lists `UNSORTED TEXT`.
 
-    python3 extract_datasheet.py ~/Downloads/datasheet-photos
+### 💬 Ask a Question
+Query your rules using the local model:
+```bash
+python3 ask.py "What are the steps of the Shooting phase?"
+python3 ask.py --faction custodes
+```
+* Use the specific wording found in the rules for better results.
+* Add `--legends` to include `4d-sm-legends-datasheets.txt`.
 
-Pass photos or a folder. Photograph one datasheet side per image, flat and well lit.
-Front and back are merged when both show the unit name and are passed in the same run.
-Running a unit again replaces its file.
-The faction folder is chosen from the printed faction keywords; use `--faction` if
-that fails. A faction not listed above gets a new folder named after its keyword.
+## ⚙️ Configuration
 
-**Check every value against your book.** Values that look wrong are marked `CHECK`,
-and text that fits no section is listed under `UNSORTED TEXT`. A wrong value can still
-look plausible. Tested so far on photos of two printed Space Marine datasheets; other
-layouts, such as vehicles or a second page, are untested.
-
-## Ask a question
-
-    python3 ask.py "What are the steps of the Shooting phase?"
-    python3 ask.py          # keep asking
-    python3 ask.py --faction custodes
-
-The script searches your `.txt` files by keyword and sends only the best matching
-pages to the model, so use the wording found in the rules. Add `--legends` to include
-a `4d-sm-legends-datasheets.txt` file.
-
-## Settings
-
-| Variable | Default |
-|---|---|
-| `WH_DATA` | `~/Downloads/40k-core-rules-text` |
-| `WH_MODEL` | `gemma4:12b` |
+| Variable | Default | Description |
+| :--- | :--- | :--- |
+| `WH_DATA` | `~/Downloads/40k-core-rules-text` | Path to your rules text files |
+| `WH_MODEL` | `gemma4:12b` | The Ollama model to use |

@@ -37,7 +37,7 @@ def recognise(image):
     return json.loads(out.stdout)
 
 
-def read_crop(image, box, prompt, fields, model):
+def read_crop(image, box, prompt, fields, model, limit=200):
     """Ask the vision model to copy the fields found in one region."""
     x, y, w, h = box
     with tempfile.TemporaryDirectory() as tmp:
@@ -49,7 +49,7 @@ def read_crop(image, box, prompt, fields, model):
             "images": [base64.b64encode(crop.read_bytes()).decode()],
             "format": {"type": "object", "required": fields,
                        "properties": {f: {"type": "string"} for f in fields}},
-            "options": {"temperature": 0, "num_ctx": 4096},
+            "options": {"temperature": 0, "num_ctx": 8192, "num_predict": limit},
         })
     return json.loads(answer["response"])
 
@@ -120,6 +120,9 @@ def fix_label(label):
 def clean(value):
     value = value.strip().replace("”", '"').replace("’’", '"').replace("*", '"').replace("°", '"')
     # a 6 in "D6" is sometimes read as a letter
+    value = re.sub(r'^(\d+)(\^v|[vi°])$', r'\1"', value)
+    value = re.sub(r"^[0O](?=[36](\+|$))", "D", value)
+    value = re.sub(r"^([2-6])\^$", r"\1+", value)
     return re.sub(r"^D[EGBb](?=$|\+)", "D6", value)
 
 
@@ -149,7 +152,7 @@ def weapon_names(lines):
 
 def weapon_table(image, lines, header, end_y, skill_name, model):
     """Read one weapon table. Rows are located by the text in the number columns."""
-    level = [l for l in lines if abs(l["y"] - header["y"]) < 0.02]
+    level = [l for l in lines if abs(l["y"] - header["y"]) < 0.035]
     ranges = find(level, r"^RANGE$")
     if not ranges:
         return ["- TABLE NOT READ   <-- CHECK"]
@@ -206,11 +209,32 @@ def weapon_table(image, lines, header, end_y, skill_name, model):
 
 
 HEADERS = {
-    "ABILITIES": r"^ABILITIES$", "WARGEAR OPTIONS": r"^WARGEAR OPTIONS",
-    "UNIT COMPOSITION": r"^UNIT COMPOSITION", "PSYCHIC ABILITIES": r"^\W*PSYCHIC ABILITIES$",
+    "ABILITIES": r"^\W*ABILITIES$", "WARGEAR OPTIONS": r"^\W*WARGEAR OPTIONS",
+    "UNIT COMPOSITION": r"^\W*UNIT COMPOSITION", "PSYCHIC ABILITIES": r"^\W*PSYCHIC ABILITIES$",
     "WARGEAR ABILITIES": r"^WARGEAR ABILITIES", "TRANSPORT": r"^TRANSPORT$",
     "LEADER": r"^LEADER$", "DAMAGED": r"^DAMAGED\b",
 }
+
+
+def second_reading(image, body, model):
+    """Read a block of text again with the vision model. Return it if the two disagree."""
+    x = max(min(l["x"] for l in body) - 0.01, 0)
+    y = max(min(l["y"] for l in body) - 0.008, 0)
+    right = min(max(l["x"] + l["w"] for l in body) + 0.01, 1)
+    bottom = min(max(l["y"] + l["h"] for l in body) + 0.008, 1)
+    try:
+        again = read_crop(image, (x, y, right - x, bottom - y),
+                          "Transcribe the text in this image exactly. Write [?] for any word you "
+                          "cannot read. Do not guess.", ["text"], model, limit=1500)["text"]
+    except ValueError:  # the answer was cut off before it was complete
+        return ["<-- CHECK: a second reading failed. Compare this section with the book."]
+    words = lambda t: re.findall(r"[a-z0-9]+", t.lower())
+    first = " ".join(l["t"] for l in sorted(body, key=centre))
+    agreement = difflib.SequenceMatcher(None, words(first), words(again), autojunk=False).ratio()
+    if agreement >= 0.9 and "[?]" not in again:
+        return []
+    return ["<-- CHECK: hard to read in this photo. Compare with the book. Second reading:",
+            *[f"> {line.strip()}" for line in again.splitlines() if line.strip()]]
 
 
 def parse_page(image, model):
@@ -236,7 +260,10 @@ def parse_page(image, model):
     headers = {key: h for key, pattern in HEADERS.items() if (h := find(lines, pattern))}
     note = find(lines, r"(before|befare) selecting targets")
     # where the right-hand column starts
-    split = min([h["x"] for h in [core, *headers.values()] if h and h["x"] > 0.4] or [1.02]) - 0.02
+    right_starts = [h["x"] for h in [core, army, *headers.values()] if h and h["x"] > 0.4]
+    split = min(right_starts or [1.02]) - 0.02
+    edge = split + 0.28 if right_starts else 1.0
+    lines = [l for l in lines if l["x"] < edge and l["x"] + l["w"] > title["x"] - 0.02]
 
     if first_table:
         top = title["y"] + title["h"]
@@ -260,12 +287,19 @@ def parse_page(image, model):
             value + ("" if re.fullmatch(r"[2-6]\+\*?", value) else "   <-- CHECK")]
         used.append(insv)
 
-    for key, label in (("CORE ABILITIES", core), ("ARMY RULES", army)):
-        if label:
-            values = [l for l in lines if l["x"] > label["x"] + label["w"]
-                      and abs(centre(l) - centre(label)) < 0.015]
-            sections[key] = [", ".join(l["t"].strip() for l in values) or "NOT READ   <-- CHECK"]
-            used += [label, *values]
+    labels = {key: l for key, l in (("CORE ABILITIES", core), ("ARMY RULES", army)) if l}
+    values = {key: [] for key in labels}
+    for l in lines:
+        near = min(labels, key=lambda k: abs(centre(labels[k]) - centre(l)), default=None)
+        if (near and l["x"] > labels[near]["x"] + labels[near]["w"]
+                and abs(centre(l) - centre(labels[near])) < 0.03):
+            values[near].append(l)
+    for key, label in labels.items():
+        found = sorted(values[key], key=lambda l: l["x"])
+        sections[key] = [", ".join(l["t"].strip() for l in found) or "NOT READ   <-- CHECK"]
+        if found:
+            sections[key] += second_reading(image, found, model)
+        used += [label, *found]
 
     def next_header(start, right_side):
         below = [h["y"] for h in [*headers.values(), ranged, melee, note]
@@ -290,14 +324,17 @@ def parse_page(image, model):
         body = [l for l in lines if (l["x"] >= split) == right_side
                 and header["y"] + header["h"] * 0.7 < centre(l) < end]
         sections[key] = paragraphs(body)
+        if body:
+            sections[key] += second_reading(image, body, model)
         used += [header, *body]
 
     if keywords:
         x, y, w, h = (keywords[k] for k in "xywh")
-        seen = re.sub(r"^\S*(KEY|WOR)\S*\s*", "", keywords["t"], flags=re.I).upper()
+        label = r"^([^;:]*:|\S*(KEY|WOR)\S*)\s*"  # the word KEYWORDS, often half read
+        seen = re.sub(label, "", keywords["t"], flags=re.I).upper()
         again = read_crop(image, (max(x, 0), max(y - h * 0.3, 0), w + 0.01, h * 1.6),
                           "Copy this line of text exactly.", ["text"], model)["text"]
-        again = re.sub(r"^\S*(KEY|WOR)\S*\s*", "", again.strip(), flags=re.I).upper()
+        again = re.sub(label, "", again.strip(), flags=re.I).upper()
         # two independent readings: flag any disagreement
         differ = re.sub(r"\W", "", seen) != re.sub(r"\W", "", again)
         sections["KEYWORDS"] = [f"{again}   <-- CHECK (also read as: {seen})" if differ else again]
