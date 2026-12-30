@@ -1,0 +1,44 @@
+# Compile check and unit tests for every pull request and for main. On main it also publishes the scripts.
+# Registered in Azure DevOps as warhammer-coach-extractor-cd, and required by the ruleset of main. It runs code from pull requests,
+# so no secrets or deployment steps belong in this file. Builds of forks are switched off.
+trigger:
+  batch: true
+  branches:
+    include: [main]
+
+pr:
+  autoCancel: true
+  branches:
+    include: [main]
+
+pool:
+  name: Default # the owner's own build agent
+
+jobs:
+  - job: Verify
+    timeoutInMinutes: 15
+    steps:
+      # The repo is public: game text and photos must never get in.
+      - script: |
+          if git ls-files | grep -iE '\.(txt|pdf|png|jpe?g|heic)$|army-notes|(^|/)\.env($|\.)' | grep -v '\.env\.example$'; then
+            echo "These files must not be in a public repo." >&2
+            exit 1
+          fi
+        displayName: No private files
+
+      - script: python3 -m compileall -q .
+        displayName: Compile
+
+      # Reading photos and PDFs needs macOS and Ollama, so those parts are only tested by hand.
+      - script: python3 -m unittest discover -v tests
+        displayName: Unit tests
+        timeoutInMinutes: 5
+
+      - script: git archive --format=zip --output "$(Build.ArtifactStagingDirectory)/extractor.zip" HEAD
+        displayName: Package
+        condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+
+      - publish: $(Build.ArtifactStagingDirectory)/extractor.zip
+        artifact: extractor
+        displayName: Publish the package
+        condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))

@@ -1,0 +1,15 @@
+# Rules, datasheets and photos are copyrighted: keep them off GitHub
+*.txt
+*.pdf
+*.png
+*.jpg
+*.jpeg
+*.heic
+army-notes*.json
+.env
+.env.*
+!.env.example
+.DS_Store
+
+.build/
+__pycache__/
