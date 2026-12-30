@@ -24,9 +24,9 @@ This tool allows you to:
 ## 📂 Data Management
 
 The script looks for your rules in the following order:
-1. `~/Downloads/40k-core-rules-text`
-2. `data/` (within this repository)
-3. The directory defined in `WH_DATA`.
+1. The directory defined in `WH_DATA`, if it is set
+2. `~/Downloads/40k-core-rules-text`, if it exists
+3. `extractor/data/` in this repository
 
 The expected folder structure is:
 ```text
@@ -68,5 +68,5 @@ python3 ask.py --faction custodes
 
 | Variable | Default | Description |
 | :--- | :--- | :--- |
-| `WH_DATA` | `~/Downloads/40k-core-rules-text` | Path to your rules text files |
+| `WH_DATA` | not set: `~/Downloads/40k-core-rules-text`, or `extractor/data/` if that does not exist | Always wins when set |
 | `WH_MODEL` | `gemma4:12b` | The Ollama model to use |

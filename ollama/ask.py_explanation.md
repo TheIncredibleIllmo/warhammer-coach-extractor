@@ -5,7 +5,7 @@ The `ask.py` script is a command-line tool designed to help users ask rules ques
 ## How it Works
 
 ### 1. Data Loading and Processing
-*   **Data Source:** It reads text files from a directory defined in `DATA_STR` (found in `common.py`).
+*   **Data Source:** It reads text files from a directory defined in `DATA_DIR` (found in `common.py`).
 *   **Filtering:** It excludes duplicate information (like basic rules) and can be filtered by **Faction** (using the `--faction` flag) to narrow down the search space.
 *   **Chunking:** It splits large files into smaller chunks, typically one per PDF page. This is crucial because it allows the script to send only the relevant pieces of information to the model, rather than the entire rulebook.
 
