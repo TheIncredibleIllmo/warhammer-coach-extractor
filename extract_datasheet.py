@@ -59,13 +59,32 @@ def find(lines, pattern):
                  if re.search(pattern, l["t"], re.I)), None)
 
 
+def centre(line):
+    return line["y"] + line["h"] / 2
+
+
+def tidy(text):
+    """An inch mark after a number is often read as i or a degree sign."""
+    return re.sub(r'(?<=\d)[i°](?=\s|R\b|[.,;)]|$)', '"', text).replace('"R.', '" R.')
+
+
+BULLET = r"^[•■▪◦]\s*"
+# "Name:" or "Name (detail): " at the start of a line begins a new ability
+ABILITY_TITLE = r"^[A-Z][A-Za-z'’\- ]+(\([^)]*\))?:"
+
+
 def paragraphs(lines):
-    """Join recognised lines into paragraphs, using the vertical gaps."""
+    """Join recognised lines into paragraphs, keeping one level of sub-bullets."""
+    bullets = [l["x"] for l in lines if re.match(BULLET, l["t"])]
     result, last = [], None
-    for l in sorted(lines, key=lambda l: (round(l["y"], 2), l["x"])):
-        text = l["t"].strip()
-        new = last is None or l["y"] - (last["y"] + last["h"]) > l["h"] * 0.6 or text[:1] in "•■▪"
-        if new:
+    for l in sorted(lines, key=centre):
+        text = tidy(l["t"].strip())
+        bullet = re.match(BULLET, text)
+        if (last is None or bullet or re.match(ABILITY_TITLE, text)
+                or l["y"] - (last["y"] + last["h"]) > l["h"] * 0.6):
+            if bullet:
+                mark = "  - " if l["x"] > min(bullets) + 0.015 else "• "
+                text = mark + text[bullet.end():]
             result.append(text)
         else:
             result[-1] += " " + text
@@ -113,45 +132,85 @@ def suspicious(key, value):
     return not re.fullmatch(patterns[key], value)
 
 
+def weapon_names(lines):
+    """Group the lines of the name column into one block per weapon profile."""
+    blocks, banner = [], []
+    for l in sorted(lines, key=centre):
+        text = l["t"].strip()
+        if re.match(r"(HUNTER|ANTI)\b.*:", text):
+            banner.append(text)  # printed above the name it belongs to
+        elif text.startswith("[") and blocks:
+            blocks[-1]["t"] += " " + text  # abilities wrapped onto a second line
+        else:
+            blocks.append({"t": text, "y": centre(l), "banner": banner})
+            banner = []
+    return blocks
+
+
 def weapon_table(image, lines, header, end_y, skill_name, model):
-    """Read one weapon table. Rows are located by the text in the range column."""
-    ranges = find([l for l in lines if abs(l["y"] - header["y"]) < 0.02], r"^RANGE$")
+    """Read one weapon table. Rows are located by the text in the number columns."""
+    level = [l for l in lines if abs(l["y"] - header["y"]) < 0.02]
+    ranges = find(level, r"^RANGE$")
     if not ranges:
-        return []
-    top = header["y"] + header["h"]
-    anchors = sorted((l for l in lines
-                      if top < l["y"] < end_y and abs(l["x"] - ranges["x"]) < 0.04
-                      and re.search(r"\d|Melee", l["t"])), key=lambda l: l["y"])
-    damage = find([l for l in lines if abs(l["y"] - header["y"]) < 0.02], r"^D$")
+        return ["- TABLE NOT READ   <-- CHECK"]
+    damage = find(level, r"^D$")
     left = max(header["x"] - 0.01, 0)
     right = (damage["x"] + 0.035) if damage else ranges["x"] + 0.27
-    rows = []
-    for i, a in enumerate(anchors):
-        y = a["y"] - a["h"] * 0.5
-        limit = anchors[i + 1]["y"] - a["h"] * 0.5 if i + 1 < len(anchors) else end_y
-        height = min(limit - y, a["h"] * 2.6)
-        # numbers: a crop of just the six cells is read far more reliably than the whole row
+    top = header["y"] + header["h"]
+    inside = [l for l in lines if top < centre(l) < end_y and left <= l["x"] < right]
+
+    rows = []  # lines of numbers that sit at the same height
+    numbers = [l for l in inside if l["x"] >= ranges["x"] - 0.04 and re.search(r"\d|Melee", l["t"])]
+    for l in sorted(numbers, key=centre):
+        if rows and centre(l) - centre(rows[-1][-1]) < 0.015:
+            rows[-1].append(l)
+        else:
+            rows.append([l])
+    names = weapon_names([l for l in inside if l["x"] < ranges["x"] - 0.04
+                          and re.search(r"[A-Za-z]{2}", l["t"])])
+    # photos are often tilted: compare names with the cell nearest to them (the range)
+    level_of = [centre(min(r, key=lambda l: l["x"])) for r in rows]
+    owned = [[] for _ in rows]
+    unmatched = []
+    for name in names:
+        near = min(range(len(rows)), default=None,
+                   key=lambda i: abs(level_of[i] - name["y"]))
+        if near is None or abs(level_of[near] - name["y"]) > 0.03:
+            unmatched.append(name)
+        else:
+            owned[near].append(name)
+
+    out = []
+    for i, cells in enumerate(rows):
+        h = sorted(l["h"] for l in cells)[len(cells) // 2]
+        y = min(l["y"] for l in cells) - h * 0.5
+        limit = min(l["y"] for l in rows[i + 1]) if i + 1 < len(rows) else end_y
         start = ranges["x"] - 0.015
+        # numbers: a crop of just the six cells is read far more reliably than the whole row
         row = read_crop(
-            image, (start, y, right - start, min(height, a["h"] * 2.0)),
+            image, (start, y, right - start, min(limit - y, h * 2.0)),
             "This is one row of a table with six cells, left to right: range, attacks, "
             "skill, strength, AP, damage. Copy each cell exactly.",
             ["range", "a", "skill", "s", "ap", "d"], model)
         row = {k: clean(v) for k, v in row.items()}
-        # name and [ABILITY] tags come from text recognition of the left column
-        words = sorted((l for l in lines
-                        if y - 0.005 < l["y"] < y + min(limit - y, a["h"] * 3.5) - a["h"] * 0.3
-                        and left <= l["x"] < ranges["x"] - 0.04),
-                       key=lambda l: (round(l["y"], 2), l["x"]))
-        row["label"] = fix_label(" ".join(l["t"].strip() for l in words)) or "UNREAD NAME"
-        rows.append(row)
-    out = []
-    for r in rows:
-        check = [k for k in ("range", "a", "skill", "s", "ap", "d") if suspicious(k, r[k])]
-        out.append(f"- {r['label']}: Range {r['range']} | A {r['a']} | "
-                   f"{skill_name} {r['skill']} | S {r['s']} | AP {r['ap']} | D {r['d']}"
+        label = " ".join(fix_label(" ".join(n["banner"] + [n["t"]])) for n in owned[i])
+        check = [k for k in ("range", "a", "skill", "s", "ap", "d")
+                 if suspicious(k, row[k]) and not (k == "skill" and "TORRENT" in label)]
+        if len(owned[i]) != 1:
+            check.insert(0, "name")
+        out.append(f"- {label or 'UNREAD NAME'}: Range {row['range']} | A {row['a']} | "
+                   f"{skill_name} {row['skill']} | S {row['s']} | AP {row['ap']} | D {row['d']}"
                    + (f"   <-- CHECK {', '.join(check)}" if check else ""))
+    out += [f"- {n['t']}: NUMBERS NOT READ   <-- CHECK" for n in unmatched]
     return out
+
+
+HEADERS = {
+    "ABILITIES": r"^ABILITIES$", "WARGEAR OPTIONS": r"^WARGEAR OPTIONS",
+    "UNIT COMPOSITION": r"^UNIT COMPOSITION", "PSYCHIC ABILITIES": r"^\W*PSYCHIC ABILITIES$",
+    "WARGEAR ABILITIES": r"^WARGEAR ABILITIES", "TRANSPORT": r"^TRANSPORT$",
+    "LEADER": r"^LEADER$", "DAMAGED": r"^DAMAGED\b",
+}
 
 
 def parse_page(image, model):
@@ -164,19 +223,21 @@ def parse_page(image, model):
     if not title:
         raise ValueError("no unit name found at the top of the photo")
     name = title["t"].strip().upper()
-    sections = {}
+    sections, used = {}, [title]
 
     ranged = find(lines, r"^\W*RANGED WEAPONS")
     melee = find(lines, r"MELEE\s*WEAPONS")
-    abilities = find(lines, r"^ABILITIES$")
-    wargear = find(lines, r"^WARGEAR OPTIONS")
-    composition = find(lines, r"^UNIT COMPOSITION")
-    keywords = find(lines, r"^KEYWORDS")
-    faction = find(lines, r"^FACTION KEYWORDS")
-    footer = min([l["y"] for l in (keywords, faction) if l] or [1.0]) - 0.005
-    note = find(lines, r"before selecting targets|befare selecting")
-
     first_table = ranged or melee
+    core = find(lines, r"^CORE ABILITIES")
+    army = find(lines, r"^ARMY RULES?")
+    faction = find(lines, r"^FACTION KEYWORDS")
+    keywords = find([l for l in lines if l["y"] > 0.7 and l["x"] < 0.3], r"KEYW|WOR\w*\W|;")
+    footer = min([l["y"] for l in (keywords, faction) if l] or [1.0]) - 0.005
+    headers = {key: h for key, pattern in HEADERS.items() if (h := find(lines, pattern))}
+    note = find(lines, r"(before|befare) selecting targets")
+    # where the right-hand column starts
+    split = min([h["x"] for h in [core, *headers.values()] if h and h["x"] > 0.4] or [1.02]) - 0.02
+
     if first_table:
         top = title["y"] + title["h"]
         stats = read_crop(
@@ -186,36 +247,91 @@ def parse_page(image, model):
         check = [k for k in STATS if suspicious(k, stats[k])]
         sections["STATS"] = [" | ".join(f"{k} {stats[k]}" for k in STATS)
                              + (f"   <-- CHECK {', '.join(check)}" if check else "")]
+        # the stat labels and boxes above the tables
+        used += [l for l in lines if l["x"] < 0.45 and title["y"] < l["y"] < first_table["y"] - 0.01]
 
-    end = note["y"] - 0.005 if note else footer
-    if ranged:
-        sections["RANGED WEAPONS"] = weapon_table(
-            image, lines, ranged, melee["y"] - 0.01 if melee else end, "BS", model)
-    if melee:
-        sections["MELEE WEAPONS"] = weapon_table(image, lines, melee, end, "WS", model)
+    insv = find(lines, r"^INSV|INVULNERABLE")
+    if insv:
+        value = clean(read_crop(
+            image, (insv["x"], max(insv["y"] - 0.03, 0), 0.20, 0.075),
+            "Copy the invulnerable save value printed in the shield, such as 4+.",
+            ["value"], model)["value"])
+        sections["INVULNERABLE SAVE"] = [
+            value + ("" if re.fullmatch(r"[2-6]\+\*?", value) else "   <-- CHECK")]
+        used.append(insv)
 
-    def column(header, right_edge):
-        return paragraphs([l for l in lines
-                           if header["x"] - 0.02 <= l["x"] < right_edge
-                           and header["y"] + header["h"] < l["y"] < footer])
+    for key, label in (("CORE ABILITIES", core), ("ARMY RULES", army)):
+        if label:
+            values = [l for l in lines if l["x"] > label["x"] + label["w"]
+                      and abs(centre(l) - centre(label)) < 0.015]
+            sections[key] = [", ".join(l["t"].strip() for l in values) or "NOT READ   <-- CHECK"]
+            used += [label, *values]
 
-    if abilities:
-        sections["ABILITIES"] = column(abilities, 1.0)
-    if wargear:
-        sections["WARGEAR OPTIONS"] = column(wargear, composition["x"] - 0.02 if composition else 1.0)
-    if composition:
-        sections["UNIT COMPOSITION"] = column(composition, 1.0)
+    def next_header(start, right_side):
+        below = [h["y"] for h in [*headers.values(), ranged, melee, note]
+                 if h and h["y"] > start["y"] + 0.005 and (h["x"] >= split) == right_side]
+        return min(below + [footer])
+
+    for key, table, skill in (("RANGED WEAPONS", ranged, "BS"), ("MELEE WEAPONS", melee, "WS")):
+        if table:
+            end = next_header(table, False) - 0.005
+            sections[key] = weapon_table(image, lines, table, end, skill, model)
+            used += [l for l in lines if table["y"] - 0.025 <= l["y"] and centre(l) < end
+                     and l["x"] < split]
+    if note:
+        end = next_header(note, False)
+        body = [l for l in lines if l["x"] < split and note["y"] - 0.005 <= l["y"] < end - 0.005]
+        sections["WEAPON NOTES"] = paragraphs(body)
+        used += body
+
+    for key, header in sorted(headers.items(), key=lambda item: item[1]["y"]):
+        right_side = header["x"] >= split
+        end = next_header(header, right_side)
+        body = [l for l in lines if (l["x"] >= split) == right_side
+                and header["y"] + header["h"] * 0.7 < centre(l) < end]
+        sections[key] = paragraphs(body)
+        used += [header, *body]
+
     if keywords:
-        sections["KEYWORDS"] = [re.sub(r"^KEYWORDS:?\s*", "", keywords["t"], flags=re.I).upper()]
+        x, y, w, h = (keywords[k] for k in "xywh")
+        seen = re.sub(r"^\S*(KEY|WOR)\S*\s*", "", keywords["t"], flags=re.I).upper()
+        again = read_crop(image, (max(x, 0), max(y - h * 0.3, 0), w + 0.01, h * 1.6),
+                          "Copy this line of text exactly.", ["text"], model)["text"]
+        again = re.sub(r"^\S*(KEY|WOR)\S*\s*", "", again.strip(), flags=re.I).upper()
+        # two independent readings: flag any disagreement
+        differ = re.sub(r"\W", "", seen) != re.sub(r"\W", "", again)
+        sections["KEYWORDS"] = [f"{again}   <-- CHECK (also read as: {seen})" if differ else again]
+        used.append(keywords)
     if faction:
-        sections["FACTION KEYWORDS"] = [l.upper() for l in paragraphs(
-            [l for l in lines if l["x"] >= faction["x"] - 0.02 and l["y"] > faction["y"] + faction["h"] * 0.5])]
+        body = [l for l in lines if l["x"] >= faction["x"] - 0.02
+                and l["y"] > faction["y"] + faction["h"] * 0.5]
+        sections["FACTION KEYWORDS"] = [l.upper() for l in paragraphs(body)]
+        used += [faction, *body]
+
+    # nothing recognised below the header art may disappear without a trace
+    start = (first_table or title)["y"] - 0.01
+    left_over = [l for l in lines if l not in used and l["y"] > start
+                 and len(re.findall(r"[A-Za-z0-9]", l["t"])) > 2]
+    if left_over:
+        sections["UNSORTED TEXT"] = ["<-- CHECK: not placed in any section", *paragraphs(left_over)]
     return name, sections
 
 
 def faction_of(sections):
-    printed = " ".join(sections.get("FACTION KEYWORDS", [])).upper()
-    return next((folder for folder, keyword in FACTIONS.items() if keyword in printed), None)
+    """Folder for the printed faction keyword. A new faction gets a folder named after it."""
+    printed = sections.get("FACTION KEYWORDS", [])
+    text = " ".join(printed).upper()
+    for folder, keyword in FACTIONS.items():
+        if keyword in text:
+            return folder
+    if not printed:
+        return None
+    first = re.split(r"[;,]", printed[0].upper())[0].strip()
+    # a small recognition mistake must not create a second folder for a known faction
+    close = difflib.get_close_matches(first, FACTIONS.values(), n=1, cutoff=0.85)
+    if close:
+        return next(folder for folder, keyword in FACTIONS.items() if keyword == close[0])
+    return re.sub(r"[^a-z0-9]+", "-", first.lower()).strip("-") or None
 
 
 def render(name, sections):
@@ -251,7 +367,9 @@ def main():
         # front and back of the same unit end up in one file
         merged = units.setdefault(name, {})
         for title, body in sections.items():
-            if body and title not in merged:
+            if body and title == "UNSORTED TEXT":
+                merged[title] = merged.get(title, []) + body
+            elif body and title not in merged:
                 merged[title] = body
 
     for name, sections in units.items():

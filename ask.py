@@ -27,7 +27,7 @@ def load_chunks(legends=False, faction=None):
         if path.name in DUPLICATES or (path.name == LEGENDS and not legends):
             continue
         source = path.relative_to(DATA_DIR)
-        if faction and source.parts[0] in FACTIONS and source.parts[0] != faction:
+        if faction and len(source.parts) > 1 and source.parts[0] not in (faction, "core-rules"):
             continue
         text = path.read_text(errors="replace")
         pages = re.split(r"\n\[PDF page (\d+)\]\n", text)

@@ -36,11 +36,12 @@ Pass photos or a folder. Photograph one datasheet side per image, flat and well 
 Front and back are merged when both show the unit name and are passed in the same run.
 Running a unit again replaces its file.
 The faction folder is chosen from the printed faction keywords; use `--faction` if
-that fails.
+that fails. A faction not listed above gets a new folder named after its keyword.
 
-**Check every number against your book.** Values that look wrong are marked `CHECK`,
-but a wrong value can also look plausible. Tested so far on two clean digital card
-images of one unit, not on photos of a printed book.
+**Check every value against your book.** Values that look wrong are marked `CHECK`,
+and text that fits no section is listed under `UNSORTED TEXT`. A wrong value can still
+look plausible. Tested so far on photos of two printed Space Marine datasheets; other
+layouts, such as vehicles or a second page, are untested.
 
 ## Ask a question
 
