@@ -16,7 +16,7 @@ import tempfile
 from datetime import date
 from pathlib import Path
 
-from common import DRAFTS, FACTIONS, MODEL, ollama, upload_command
+from common import DRAFTS, FACTIONS, MODEL, frontmatter as common_frontmatter, ollama, upload_command
 
 HERE = Path(__file__).resolve().parent
 TOOL = HERE / ".build" / "imgtool"
@@ -373,17 +373,7 @@ def faction_of(sections):
 
 
 def frontmatter(photos):
-    lines = [
-        "---",
-        "edition: 11",
-        "source: photos of the owner's printed datasheet",
-        f"read: {date.today().isoformat()}",
-        "status: unverified",
-        f"photos: {', '.join(photos)}",
-        "---",
-        "",
-    ]
-    return "\n".join(lines)
+    return common_frontmatter(photos, read_date=date.today().isoformat())
 
 
 def render(name, sections):

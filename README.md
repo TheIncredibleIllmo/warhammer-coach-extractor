@@ -49,6 +49,15 @@ python3 extract_datasheet.py ~/Downloads/datasheet-photos
 * **Merging:** Front and back are merged automatically if they show the same unit name.
 * **Verification:** The tool marks values for review (`CHECK`) and lists `UNSORTED TEXT`.
 
+### 🃏 Scan Cards or Rules
+Turn photos of cards or rule pages into checked text in two steps:
+```bash
+python3 scan.py card.png --name core-rules/6-cards.md --source "the owner's printed card"
+python3 scan.py --check <the draft it printed>
+```
+* **Two readings:** Text recognition sometimes skips a lone number. A second reading finds the gap, and a `CHECK` line names it.
+* **You decide:** The second step shows each line with a number. Press Enter to keep it, type it again, or type `-` to drop it. The program never fills in a number.
+
 ### 💬 Ask a Question
 Query your rules using the local model:
 ```bash

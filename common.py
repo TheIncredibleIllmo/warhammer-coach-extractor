@@ -9,6 +9,7 @@ import subprocess
 import tempfile
 import urllib.error
 import urllib.request
+from datetime import date
 from pathlib import Path
 
 MODEL = os.environ.get("WH_MODEL", "gemma4:12b")
@@ -18,6 +19,20 @@ DRAFTS = Path(tempfile.gettempdir()) / "warhammer-coach-drafts"
 def upload_command(draft, name):
     """For the owner to copy into a shell, whatever the names contain."""
     return shlex.join(["tools/rules.py", "put", str(draft), name])
+
+
+def frontmatter(photos, source="photos of the owner's printed datasheet", read_date=None):
+    lines = [
+        "---",
+        "edition: 11",
+        f"source: {source}",
+        f"read: {read_date or date.today().isoformat()}",
+        "status: unverified",
+        f"photos: {', '.join(photos)}",
+        "---",
+        "",
+    ]
+    return "\n".join(lines)
 
 # folder name -> the faction keyword printed on its datasheets
 FACTIONS = {"space-marines": "ADEPTUS ASTARTES", "custodes": "ADEPTUS CUSTODES",
