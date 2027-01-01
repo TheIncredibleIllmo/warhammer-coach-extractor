@@ -16,7 +16,7 @@ import tempfile
 from datetime import date
 from pathlib import Path
 
-from common import DRAFTS, FACTIONS, MODEL, ollama
+from common import DRAFTS, FACTIONS, MODEL, ollama, upload_command
 
 HERE = Path(__file__).resolve().parent
 TOOL = HERE / ".build" / "imgtool"
@@ -435,7 +435,7 @@ def main():
         path.write_text(frontmatter(sources[name]) + render(name, sections))
         print(f"Saved {path}")
         if faction:
-            print(f'Upload: tools/rules.py put "{path}" "{faction}/datasheets/{path.name}"')
+            print("Upload:", upload_command(path, f"{faction}/datasheets/{path.name}"))
     for message in failed:
         print(f"FAILED {message}", file=sys.stderr)
     sys.exit(1 if failed else 0)

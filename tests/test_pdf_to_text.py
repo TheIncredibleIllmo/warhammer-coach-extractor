@@ -1,6 +1,7 @@
 """python3 -m unittest discover tests"""
 import contextlib
 import io
+import shlex
 import sys
 import tempfile
 import unittest
@@ -37,8 +38,17 @@ class PdfToTextTests(unittest.TestCase):
              str(pdf_path), str(self.top / "data/core-rules/My Rules.txt")], check=True)
         self.assertTrue((self.top / "data/core-rules").exists())
         self.assertIn("My Rules.txt", printed)
-        self.assertIn('tools/rules.py put', printed)
-        self.assertIn('"core-rules/My Rules.txt"', printed)
+        command = printed.split("Upload: ")[1].splitlines()[0]
+        self.assertEqual(["tools/rules.py", "put", str(self.top / "data/core-rules/My Rules.txt"), "core-rules/My Rules.txt"],
+                         shlex.split(command))
+
+    def test_the_upload_command_keeps_a_strange_name_as_it_is(self):
+        pdf_path = self.top / 'Tea $5 `hot` "now".pdf'
+        pdf_path.write_bytes(b"x")
+        _, printed = self.run_main(str(pdf_path), "core-rules")
+        command = printed.split("Upload: ")[1].splitlines()[0]
+        self.assertEqual('core-rules/Tea $5 `hot` "now".txt', shlex.split(command)[-1])
+        self.assertIn("'core-rules/Tea $5", command)
 
     def test_a_missing_file_is_named(self):
         pdf_path = self.top / "nothing.pdf"

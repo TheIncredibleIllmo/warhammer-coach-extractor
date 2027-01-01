@@ -3,6 +3,7 @@ import concurrent.futures
 import contextlib
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import tempfile
@@ -12,6 +13,11 @@ from pathlib import Path
 
 MODEL = os.environ.get("WH_MODEL", "gemma4:12b")
 DRAFTS = Path(tempfile.gettempdir()) / "warhammer-coach-drafts"
+
+
+def upload_command(draft, name):
+    """For the owner to copy into a shell, whatever the names contain."""
+    return shlex.join(["tools/rules.py", "put", str(draft), name])
 
 # folder name -> the faction keyword printed on its datasheets
 FACTIONS = {"space-marines": "ADEPTUS ASTARTES", "custodes": "ADEPTUS CUSTODES",

@@ -4,7 +4,7 @@ import argparse
 import subprocess
 from pathlib import Path
 
-from common import DRAFTS, FACTIONS
+from common import DRAFTS, FACTIONS, upload_command
 
 # Uses the PDF reader built into macOS.
 EXTRACT = """
@@ -34,7 +34,7 @@ def main():
     subprocess.run(["osascript", "-l", "JavaScript", "-e", EXTRACT,
                     str(args.pdf.resolve()), str(target.resolve())], check=True)
     print(f"Saved {target}")
-    print(f'Upload: tools/rules.py put "{target}" "{args.folder}/{target.name}"')
+    print("Upload:", upload_command(target, f"{args.folder}/{target.name}"))
 
 
 if __name__ == "__main__":

@@ -1,6 +1,7 @@
 """python3 -m unittest discover tests"""
 import contextlib
 import io
+import shlex
 import sys
 import tempfile
 import unittest
@@ -114,7 +115,8 @@ class DraftTests(unittest.TestCase):
         draft = self.drafts / "custodes/datasheets/tea-squad.md"
         self.assertEqual(self.HEADER.format("tea-1, tea-2") + "DATASHEET: Tea Squad\n\n## STATS\nM 5\n\n## LEADER\nCup\n",
                          draft.read_text(encoding="utf-8"))
-        self.assertIn(f'Upload: tools/rules.py put "{draft}" "custodes/datasheets/tea-squad.md"', printed)
+        self.assertEqual(["tools/rules.py", "put", str(draft), "custodes/datasheets/tea-squad.md"],
+                         shlex.split(printed.split("Upload: ")[1].splitlines()[0]))
 
     def test_an_unknown_faction_gets_no_upload_command(self):
         printed = self.run_main([("Tea Squad", {"STATS": ["M 5"]})])
