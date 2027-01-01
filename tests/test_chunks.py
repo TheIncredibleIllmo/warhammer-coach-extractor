@@ -3,7 +3,6 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import ask
@@ -16,10 +15,10 @@ def book(*pages):
 
 class ChunkTests(unittest.TestCase):
     def load(self, files, **options):
-        with tempfile.TemporaryDirectory() as folder, mock.patch.object(ask, "DATA_DIR", Path(folder)):
+        with tempfile.TemporaryDirectory() as folder:
             for name, text in files.items():
                 (Path(folder) / name).write_text(text)
-            return ask.load_chunks(**options)
+            return ask.load_chunks(Path(folder), **options)
 
     def test_each_long_page_is_its_own_chunk(self):
         chunks = self.load({"x.txt": book("a" * 100, "b" * 100)})

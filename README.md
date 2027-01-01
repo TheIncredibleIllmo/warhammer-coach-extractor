@@ -8,7 +8,7 @@ This tool allows you to:
 - **Extract data** from photos of printed datasheets.
 
 > [!IMPORTANT]
-> **Privacy First:** This is an unofficial fan tool. It contains no game data; you provide the files from your own books and downloads. Your data remains local and is never uploaded.
+> **Privacy First:** This is an unofficial fan tool. It contains no game data; you provide the files from your own books and downloads. The files live in the owner's own private storage, read with the owner's own sign-in; nobody else can open them.
 
 ## 🚀 Getting Started
 
@@ -23,20 +23,14 @@ This tool allows you to:
 
 ## 📂 Data Management
 
-The script looks for your rules in the following order:
-1. The directory defined in `WH_DATA`, if it is set
-2. `~/Downloads/40k-core-rules-text`, if it exists
-3. `data/` in this repository
+The finished rules texts live in the owner's own private Azure Blob container, read with the owner's own sign-in (`az login`); nobody else can open them.
 
-The expected folder structure is:
-```text
-.
-├── core-rules/
-├── space-marines/       (datasheets/ inside)
-├── custodes/            (datasheets/ inside)
-└── imperial-knights/    (datasheets/ inside)
-```
-*Note: `.gitignore` ensures that any files added to these folders are never tracked by Git.*
+The scripts find the library using:
+1. `WH_DATA`, if set to a local folder (for tests)
+2. `COACH_LIBRARY`, if set to the storage account name
+3. `~/.config/warhammer-coach/library.json` (with an `"account"` key)
+
+`pdf_to_text.py` and `extract_datasheet.py` write drafts to a temporary folder and print the `tools/rules.py put` command to upload them after review.
 
 ## 🛠️ Usage
 
@@ -68,7 +62,8 @@ python3 ask.py --faction custodes
 
 | Variable | Default | Description |
 | :--- | :--- | :--- |
-| `WH_DATA` | not set: `~/Downloads/40k-core-rules-text`, or `data/` if that does not exist | Always wins when set |
+| `COACH_LIBRARY` | read from `~/.config/warhammer-coach/library.json` | Azure Storage account name |
+| `WH_DATA` | not set | Local folder of rules texts (for tests) |
 | `WH_MODEL` | `gemma4:12b` | The Ollama model to use |
 
 ## Tests
