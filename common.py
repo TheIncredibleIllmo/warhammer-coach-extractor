@@ -30,7 +30,7 @@ def _library_account():
         data = json.loads(settings.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         raise SystemExit(f"Fix the JSON in {settings} or set COACH_LIBRARY.")
-    account = str(data.get("account", "")).strip()
+    account = str(data.get("account") or "").strip() if isinstance(data, dict) else ""
     if not account:
         raise SystemExit(f"Add an 'account' key to {settings} or set COACH_LIBRARY.")
     return account

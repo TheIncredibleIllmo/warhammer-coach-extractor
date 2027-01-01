@@ -62,6 +62,16 @@ class LibraryTests(unittest.TestCase):
                 pass
         self.assertIn("teashop", self.calls[0])
 
+    def test_settings_without_an_account_are_explained(self):
+        settings = self.home / ".config" / "warhammer-coach" / "library.json"
+        settings.parent.mkdir(parents=True)
+        self.enterContext(mock.patch("common.shutil.which", return_value=None))  # never the real one
+        for text in ("[]", "null", "{}", '{"account": null}', "{ broken"):
+            with self.subTest(text=text), self.assertRaisesRegex(SystemExit, "library.json"):
+                settings.write_text(text, encoding="utf-8")
+                with common.library():
+                    pass
+
     def test_says_what_is_missing(self):
         with self.assertRaisesRegex(SystemExit, "library.json"), common.library():
             pass
