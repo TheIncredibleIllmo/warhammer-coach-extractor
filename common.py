@@ -54,7 +54,7 @@ def _run_az(command):
 
 
 @contextlib.contextmanager
-def library():
+def library(patterns=("*.md", "*.txt")):
     """Yield a folder with the rules texts, using WH_DATA or a temporary Azure download."""
     wh_data = os.environ.get("WH_DATA", "").strip()
     if wh_data:
@@ -70,7 +70,7 @@ def library():
             [az, "storage", "blob", "download-batch", "--source", "library",
              "--destination", str(folder), "--pattern", pattern,
              "--account-name", account, "--auth-mode", "login", "--only-show-errors"]
-            for pattern in ("*.md", "*.txt")
+            for pattern in patterns
         ]
         with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
             for future in [pool.submit(_run_az, cmd) for cmd in commands]:
@@ -78,9 +78,11 @@ def library():
         yield folder
 
 
-def ollama(body):
-    body = {**body, "stream": False}
-    request = urllib.request.Request(URL, json.dumps(body).encode())
+def ollama(body, url=None):
+    if url is None:
+        url = URL
+        body = {**body, "stream": False}
+    request = urllib.request.Request(url, json.dumps(body).encode())
     try:
         with urllib.request.urlopen(request, timeout=600) as response:
             return json.load(response)

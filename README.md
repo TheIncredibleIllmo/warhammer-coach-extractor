@@ -58,6 +58,9 @@ python3 ask.py --faction custodes
 * Use the specific wording found in the rules for better results.
 * Add `--legends` to include `4d-sm-legends-datasheets.txt`.
 
+Run `ollama pull embeddinggemma`, then `python3 related.py` to draft links from army notes to core rules sections and print the upload command.
+Use `WH_EMBED_MODEL` to change the model, `--minimum` to change the score threshold, `--notes` to change the notes filename, and `--check pairs.json` to count known links.
+
 ## ⚙️ Configuration
 
 | Variable | Default | Description |
