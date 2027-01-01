@@ -9,8 +9,9 @@ import ask
 
 class RankingTests(unittest.TestCase):
     def test_a_rare_word_counts_more_than_a_common_one(self):
-        chunks = [("a", "harbor crane"), ("b", "harbor boat"), ("c", "harbor boat")]
-        self.assertEqual(ask.search("harbor crane", chunks, 1), [("a", "harbor crane")])
+        # Both passages below match one word each. Only the weight of the rare word puts the last one first.
+        chunks = [("b", "harbor boat"), ("c", "harbor boat"), ("a", "crane boat")]
+        self.assertEqual(ask.search("harbor crane", chunks, 1), [("a", "crane boat")])
 
     def test_a_short_passage_goes_before_a_long_one(self):
         chunks = [("long", "crane rope sail mast deck hull"), ("short", "crane")]
