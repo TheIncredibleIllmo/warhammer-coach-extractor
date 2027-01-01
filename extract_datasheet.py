@@ -13,9 +13,10 @@ import re
 import subprocess
 import sys
 import tempfile
+from datetime import date
 from pathlib import Path
 
-from common import DATA_DIR, FACTIONS, MODEL, ollama
+from common import DRAFTS, FACTIONS, MODEL, ollama
 
 HERE = Path(__file__).resolve().parent
 TOOL = HERE / ".build" / "imgtool"
@@ -371,6 +372,20 @@ def faction_of(sections):
     return re.sub(r"[^a-z0-9]+", "-", first.lower()).strip("-") or None
 
 
+def frontmatter(photos):
+    lines = [
+        "---",
+        "edition: 11",
+        "source: photos of the owner's printed datasheet",
+        f"read: {date.today().isoformat()}",
+        "status: unverified",
+        f"photos: {', '.join(photos)}",
+        "---",
+        "",
+    ]
+    return "\n".join(lines)
+
+
 def render(name, sections):
     parts = [f"DATASHEET: {name}"]
     for title, body in sections.items():
@@ -393,7 +408,7 @@ def main():
         images += sorted(f for f in p.iterdir() if f.suffix.lower() in IMAGE_TYPES) if p.is_dir() else [p]
     build_tool()
 
-    units, failed = {}, []
+    units, sources, failed = {}, {}, []
     for image in images:
         print(f"Reading {image.name}...")
         try:
@@ -402,6 +417,7 @@ def main():
             failed.append(f"{image.name}: {error}")
             continue
         # front and back of the same unit end up in one file
+        sources.setdefault(name, []).append(image.stem)
         merged = units.setdefault(name, {})
         for title, body in sections.items():
             if body and title == "UNSORTED TEXT":
@@ -411,13 +427,15 @@ def main():
 
     for name, sections in units.items():
         faction = args.faction or faction_of(sections)
-        folder = args.out or (DATA_DIR / faction / "datasheets" if faction else DATA_DIR / "unsorted")
+        folder = args.out or (DRAFTS / faction / "datasheets" if faction else DRAFTS / "unsorted")
         if folder.name == "unsorted":
             print(f"{name}: faction not recognised, use --faction", file=sys.stderr)
         folder.mkdir(parents=True, exist_ok=True)
-        path = folder / (re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") + ".txt")
-        path.write_text(render(name, sections))
+        path = folder / (re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") + ".md")
+        path.write_text(frontmatter(sources[name]) + render(name, sections))
         print(f"Saved {path}")
+        blob = f"{faction}/datasheets/{path.name}" if faction else f"unsorted/{path.name}"
+        print(f'Upload: tools/rules.py put "{path}" "{blob}"')
     for message in failed:
         print(f"FAILED {message}", file=sys.stderr)
     sys.exit(1 if failed else 0)

@@ -3,7 +3,6 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import ask
@@ -35,8 +34,7 @@ class AskTests(unittest.TestCase):
             for file in ("core-rules/x.txt", "custodes/y.txt", "space-marines/z.txt"):
                 (folder / file).parent.mkdir()
                 (folder / file).write_text("hello")
-            with mock.patch.object(ask, "DATA_DIR", folder):
-                self.assertEqual([("core-rules/x.txt", "hello"), ("custodes/y.txt", "hello")], ask.load_chunks(faction="custodes"))
+            self.assertEqual([("core-rules/x.txt", "hello"), ("custodes/y.txt", "hello")], ask.load_chunks(folder, faction="custodes"))
 
 
 if __name__ == "__main__":

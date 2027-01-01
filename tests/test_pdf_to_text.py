@@ -21,7 +21,7 @@ class PdfToTextTests(unittest.TestCase):
         """Run main with these arguments. Returns the stand-in for subprocess.run and what was printed."""
         output = io.StringIO()
         with mock.patch.object(sys, "argv", ["pdf_to_text.py", *arguments]), \
-                mock.patch.object(pdf_to_text, "DATA_DIR", self.top / "data"), \
+                mock.patch.object(pdf_to_text, "DRAFTS", self.top / "data"), \
                 mock.patch("pdf_to_text.subprocess.run") as run, \
                 contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
             pdf_to_text.main()
@@ -37,6 +37,8 @@ class PdfToTextTests(unittest.TestCase):
              str(pdf_path), str(self.top / "data/core-rules/My Rules.txt")], check=True)
         self.assertTrue((self.top / "data/core-rules").exists())
         self.assertIn("My Rules.txt", printed)
+        self.assertIn('tools/rules.py put', printed)
+        self.assertIn('"core-rules/My Rules.txt"', printed)
 
     def test_a_missing_file_is_named(self):
         pdf_path = self.top / "nothing.pdf"

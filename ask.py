@@ -5,7 +5,9 @@ import math
 import re
 from collections import Counter
 
-from common import DATA_DIR, FACTIONS, MODEL, ollama
+from pathlib import Path
+
+from common import FACTIONS, MODEL, library, ollama
 
 # These repeat text that is already in other files.
 DUPLICATES = {"1-basic-rules.txt", "2-battle-round-phases.txt",
@@ -20,16 +22,48 @@ def words(text):
     return [w[:-1] if len(w) > 3 and w.endswith("s") else w for w in found if w not in STOP]
 
 
-def load_chunks(legends=False, faction=None):
-    """One chunk per PDF page, or per datasheet file. A faction skips the other factions."""
+def _strip_header(text):
+    lines = text.splitlines(keepends=True)
+    if not lines or lines[0].rstrip("\r\n") != "---":
+        return text
+    for index, line in enumerate(lines[1:], 1):
+        if line.rstrip("\r\n") == "---":
+            return "".join(lines[index + 1:])
+    return text
+
+
+def _split_markdown(source, text):
+    if len(text) <= 6000:
+        return [(str(source), text)]
     chunks = []
-    for path in sorted(DATA_DIR.rglob("*.txt")):
-        if path.name in DUPLICATES or (path.name == LEGENDS and not legends):
+    for part in re.split(r"(?m)^(?=## )", text):
+        if not part.strip():
             continue
-        source = path.relative_to(DATA_DIR)
+        if part.startswith("## "):
+            heading = part.splitlines()[0][3:].split("   ", 1)[0].strip()
+            chunks.append((f"{source}, {heading}", part))
+        else:
+            chunks.append((str(source), part))
+    return chunks
+
+
+def load_chunks(folder, legends=False, faction=None):
+    """One chunk per PDF page, markdown section, or file. A faction skips the other factions."""
+    folder = Path(folder)
+    chunks = []
+    paths = sorted(p for p in folder.rglob("*") if p.is_file() and p.suffix in (".txt", ".md"))
+    for path in paths:
+        if path.name in DUPLICATES or path.name == "register.md" or (path.name == LEGENDS and not legends):
+            continue
+        source = path.relative_to(folder)
+        if any(part in ("archive", "army-lists") for part in source.parts[:-1]):
+            continue
         if faction and len(source.parts) > 1 and source.parts[0] not in (faction, "core-rules"):
             continue
-        text = path.read_text(errors="replace")
+        text = _strip_header(path.read_text(encoding="utf-8", errors="replace"))
+        if path.suffix == ".md":
+            chunks += _split_markdown(source, text)
+            continue
         pages = re.split(r"\n\[PDF page (\d+)\]\n", text)
         if len(pages) == 1:
             chunks.append((str(source), text))
@@ -84,9 +118,10 @@ def main():
     parser.add_argument("--model", default=MODEL)
     args = parser.parse_args()
 
-    chunks = load_chunks(args.legends, args.faction)
+    with library() as folder:
+        chunks = load_chunks(folder, args.legends, args.faction)
     if not chunks:
-        raise SystemExit(f"No .txt files found in {DATA_DIR}")
+        raise SystemExit("No rules files found in the library.")
     if args.question:
         answer(" ".join(args.question), chunks, args)
         return

@@ -4,7 +4,7 @@ import argparse
 import subprocess
 from pathlib import Path
 
-from common import DATA_DIR, FACTIONS
+from common import DRAFTS, FACTIONS
 
 # Uses the PDF reader built into macOS.
 EXTRACT = """
@@ -29,11 +29,12 @@ def main():
     args = parser.parse_args()
     if not args.pdf.is_file():
         raise SystemExit(f"No such file: {args.pdf}")
-    target = DATA_DIR / args.folder / f"{args.pdf.stem}.txt"
+    target = DRAFTS / args.folder / f"{args.pdf.stem}.txt"
     target.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(["osascript", "-l", "JavaScript", "-e", EXTRACT,
                     str(args.pdf.resolve()), str(target.resolve())], check=True)
     print(f"Saved {target}")
+    print(f'Upload: tools/rules.py put "{target}" "{args.folder}/{target.name}"')
 
 
 if __name__ == "__main__":
