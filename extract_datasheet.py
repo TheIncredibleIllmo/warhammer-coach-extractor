@@ -434,8 +434,8 @@ def main():
         path = folder / (re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") + ".md")
         path.write_text(frontmatter(sources[name]) + render(name, sections))
         print(f"Saved {path}")
-        blob = f"{faction}/datasheets/{path.name}" if faction else f"unsorted/{path.name}"
-        print(f'Upload: tools/rules.py put "{path}" "{blob}"')
+        if faction:
+            print(f'Upload: tools/rules.py put "{path}" "{faction}/datasheets/{path.name}"')
     for message in failed:
         print(f"FAILED {message}", file=sys.stderr)
     sys.exit(1 if failed else 0)
