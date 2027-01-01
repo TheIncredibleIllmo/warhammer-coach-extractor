@@ -11,6 +11,7 @@ from common import DRAFTS, library, ollama, upload_command
 
 HEADING = re.compile(r"\b(\d{2}\.\d{2})(?:\s+\d+CP)?$")
 PDF_PAGE = re.compile(r"\[PDF page \d+\]")
+CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
 EMBED_URL = "http://127.0.0.1:11434/api/embed"
 BATCH_SIZE = 32
 
@@ -19,7 +20,8 @@ def _read_sections(text):
     number = None
     lines = []
     for raw_line in text.splitlines():
-        line = raw_line.strip()
+        # The rulebook text ends many headings in an invisible control character.
+        line = CONTROL.sub("", raw_line).strip()
         if line.startswith(("▪", "►")) or line.isdecimal() or PDF_PAGE.fullmatch(line):
             continue
         heading = HEADING.search(line)

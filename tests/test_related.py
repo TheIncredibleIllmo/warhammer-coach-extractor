@@ -44,6 +44,13 @@ class RelatedTest(unittest.TestCase):
         self.assertNotIn("\n2", found["01.01"])
         self.assertNotIn("Close the door", found["01.01"])
 
+    def test_reads_a_heading_that_ends_in_a_control_character(self):
+        with TemporaryDirectory() as tmp:
+            found = related.sections(library(tmp, {"core-rules/1.txt": "[BRIGHT] 24.03 \x08\nPolish the lamp.\n"}))
+
+        self.assertEqual(list(found), ["24.03"])
+        self.assertIn("Polish the lamp", found["24.03"])
+
     def test_keeps_the_longest_text_of_a_section(self):
         with TemporaryDirectory() as tmp:
             found = related.sections(library(tmp, {
