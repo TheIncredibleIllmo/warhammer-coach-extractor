@@ -6,7 +6,7 @@ Python scripts that turn the owner's own rulebooks into local text. Commands: `R
 - This repo is public. Never add rules text, datasheets, photos, PDFs or Games Workshop art.
 - Work in the shared folder: clone [warhammer-coach](https://github.com/TheIncredibleIllmo/warhammer-coach) and run `tools/setup.sh`. It holds the skills, the hooks, the design documents and the other repos.
 - At most 3 parameters per function. Simple and readable beats clever.
-- The standard library only. No packages to install.
+- The standard library only. No packages to install. Exception, decided by the owner on 2027-01-02: `visual/web/` is the owner's own screen, a separate npm app with its own `package.json`. The scripts and `visual/server.py` stay standard library only.
 - A number that could not be read is marked `CHECK`, never guessed.
 
 ## Pull requests
