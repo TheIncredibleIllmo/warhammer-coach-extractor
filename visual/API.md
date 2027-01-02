@@ -14,11 +14,12 @@ Each action runs one script with a fixed argument list. Nothing else can run. Ne
 | :--- | :--- | :--- |
 | `convert-pdf` | `pdf_to_text.py <pdf> <folder>` | `pdf` (file, required), `folder` (choice: `core-rules` or a faction, required) |
 | `datasheet-photos` | `extract_datasheet.py <photos> --faction <faction>` | `photos` (folder, required), `faction` (choice, required) |
-| `scan-card` | `scan.py <photo> --name <name> --source <source>` | `photo` (file, required), `name` (text, required), `source` (text, required) |
-| `check-draft` | `scan.py --check <draft>` | `draft` (file, required) |
+| `scan-card` | `scan.py <photo> --name <name> --source <source>` | `photo` (file, required), `name` (text, required: a path inside the drafts folder, such as `core-rules/my-card.md`, never absolute and never with `..`), `source` (text, required) |
 | `ask` | `ask.py <question> [--faction <faction>] [--legends]` | `question` (text, required), `faction` (choice, optional), `legends` (flag) |
 
 Field kinds: `file` is an existing file, `folder` an existing folder, `choice` one of `choices`, `text` any text, `flag` true or false. Faction choices are the keys of `FACTIONS` in `extractor/common.py`. Scripts get the same choices as their own `argparse`.
+
+Checking a draft is not on the screen: `scan.py --check` asks questions in the Terminal. Run `python3 scan.py --check <draft>` there.
 
 ## GET /api/actions
 200, a JSON list. Each item:
@@ -42,7 +43,7 @@ A run stops after 30 minutes: `{"ok": false, "exitCode": null, "output": "Stoppe
 The server writes nothing itself: no log, no copy of the output. The scripts keep their own behaviour.
 
 ## Screen
-- A calm dark MUI theme. One page, five actions as a list of large buttons on the left. Selecting one shows its fields on the right, and a Run button.
+- A calm dark MUI theme. One page, four actions as a list of large buttons on the left. Selecting one shows its fields on the right, and a Run button.
 - Each field says what it is in plain words, and a short help line. Paths are typed or pasted, because a browser cannot give a real path.
 - While it runs: a progress bar and the words "This can take a few minutes."
 - Result: an Alert with the words "Done" or "Failed" and the icon, then the output in a monospace box that scrolls. Status is never shown by colour alone, and never red against green.

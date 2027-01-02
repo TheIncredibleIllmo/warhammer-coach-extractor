@@ -3,7 +3,7 @@ import json
 import subprocess
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 EXTRACTOR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(EXTRACTOR))
@@ -38,9 +38,6 @@ ACTIONS = [
          field("name", "text", ("Draft name", "Enter the draft's path in the library.")),
          field("source", "text", ("Source", "Say where the card came from.")),
      ]},
-    {"id": "check-draft", "title": "Check a draft",
-     "help": "Check the numbers in a saved draft.",
-     "fields": [field("draft", "file", ("Draft file", "Paste the path to the saved draft."))]},
     {"id": "ask", "title": "Ask a question",
      "help": "Search the library for an answer to a rules question.",
      "fields": [
@@ -72,6 +69,8 @@ def validate(values, fields):
             return {}, f"Use text for {label}."
         if kind == "choice" and value not in entry["choices"]:
             return {}, f"Choose one of the listed options for {label}."
+        if name == "name" and not inside_drafts(value):
+            return {}, "Use a name inside the drafts folder, such as core-rules/my-card.md."
         if kind in ("file", "folder"):
             path = existing_path(value, kind)
             if path is None:
@@ -79,6 +78,11 @@ def validate(values, fields):
             value = path
         cleaned[name] = value
     return cleaned, None
+
+
+def inside_drafts(value):
+    path = PurePosixPath(value)
+    return not path.is_absolute() and ".." not in path.parts and path.name != ""
 
 
 def existing_path(value, kind):
@@ -108,8 +112,6 @@ def script_arguments(action, values):
     if action == "scan-card":
         return ["scan.py", values["photo"], *text_option("--name", values["name"]),
                 *text_option("--source", values["source"])]
-    if action == "check-draft":
-        return ["scan.py", "--check", values["draft"]]
 
     question = values["question"]
     options = []

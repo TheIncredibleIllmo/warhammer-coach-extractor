@@ -42,7 +42,7 @@ class VisualServerTests(unittest.TestCase):
             response.begin()
             return response.status, json.loads(response.read())
 
-    def test_lists_the_five_actions_and_their_fields(self):
+    def test_lists_the_four_actions_and_their_fields(self):
         factions = list(FACTIONS)
         expected = {
             "convert-pdf": [("pdf", "file", True, None),
@@ -51,7 +51,6 @@ class VisualServerTests(unittest.TestCase):
                                  ("faction", "choice", True, factions)],
             "scan-card": [("photo", "file", True, None), ("name", "text", True, None),
                           ("source", "text", True, None)],
-            "check-draft": [("draft", "file", True, None)],
             "ask": [("question", "text", True, None), ("faction", "choice", False, factions),
                     ("legends", "flag", False, None)],
         }
@@ -81,7 +80,6 @@ class VisualServerTests(unittest.TestCase):
              ["extract_datasheet.py", folder, "--faction", "custodes"]),
             ("scan-card", {"photo": file, "name": "my draft", "source": "my notes"},
              ["scan.py", file, "--name", "my draft", "--source", "my notes"]),
-            ("check-draft", {"draft": file}, ["scan.py", "--check", file]),
             ("ask", {"question": "What now?", "faction": "custodes", "legends": True},
              ["ask.py", "What now?", "--faction", "custodes", "--legends"]),
             ("ask", {"question": "What now?"}, ["ask.py", "What now?"]),
@@ -107,8 +105,8 @@ class VisualServerTests(unittest.TestCase):
         cases = [
             ("ask", {}),
             ("unknown", {}),
-            ("check-draft", {"draft": str(self.folder / "missing")}),
-            ("check-draft", {"draft": str(self.folder)}),
+            ("scan-card", {"photo": str(self.file), "name": "/etc/passwd", "source": "x"}),
+            ("scan-card", {"photo": str(self.file), "name": "../outside.md", "source": "x"}),
             ("datasheet-photos", {"photos": str(self.file), "faction": "custodes"}),
             ("convert-pdf", {"pdf": str(self.file), "folder": "unknown"}),
             ("ask", {"question": "What now?", "legends": "true"}),
@@ -143,10 +141,10 @@ class VisualServerTests(unittest.TestCase):
     def test_expands_home_in_paths(self):
         with mock.patch.dict("os.environ", {"HOME": str(self.folder)}):
             status, _ = self.request("/api/run", {
-                "action": "check-draft", "values": {"draft": f"~/{self.file.name}"},
+                "action": "convert-pdf", "values": {"pdf": f"~/{self.file.name}", "folder": "core-rules"},
             })
         self.assertEqual(200, status)
-        self.assertEqual(str(self.file), self.run_script.call_args.args[0][-1])
+        self.assertEqual(str(self.file), self.run_script.call_args.args[0][-2])
 
     def test_returns_script_failure_with_http_200(self):
         self.run_script.return_value = subprocess.CompletedProcess([], 2, "Failed\n")
