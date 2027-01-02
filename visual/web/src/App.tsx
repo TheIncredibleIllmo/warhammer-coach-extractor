@@ -36,7 +36,7 @@ export function App() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [values, setValues] = useState<FieldValues>({});
   const [running, setRunning] = useState(false);
-  const [result, setResult] = useState<RunResult | null>(null);
+  const [result, setResult] = useState<(RunResult & { actionId: string }) | null>(null);
 
   useEffect(() => {
     fetchActions()
@@ -74,10 +74,10 @@ export function App() {
     setResult(null);
     try {
       const outcome = await runAction(selected.id, values);
-      setResult(outcome);
+      setResult({ ...outcome, actionId: selected.id });
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "Request failed.";
-      setResult({ ok: false, exitCode: null, output: "", error: message });
+      setResult({ ok: false, exitCode: null, output: "", error: message, actionId: selected.id });
     } finally {
       setRunning(false);
     }
@@ -104,6 +104,7 @@ export function App() {
                 <Button
                   key={action.id}
                   variant={isSelected ? "contained" : "outlined"}
+                  aria-pressed={isSelected}
                   size="large"
                   onClick={() => selectAction(action)}
                   sx={{
@@ -169,7 +170,7 @@ export function App() {
                   </Stack>
                 )}
 
-                {result && (
+                {result && result.actionId === selected.id && (
                   <Stack spacing={2}>
                     <Alert
                       severity={result.ok ? "info" : "warning"}

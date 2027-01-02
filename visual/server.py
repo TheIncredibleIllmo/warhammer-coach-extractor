@@ -51,11 +51,16 @@ ACTIONS = [
 ]
 
 
+# The screen runs on this Mac: the bridge, or the dev server that proxies to it.
+ALLOWED_HOSTS = {"127.0.0.1:8765", "localhost:8765", "127.0.0.1:5180", "localhost:5180"}
+ALLOWED_ORIGINS = {"http://127.0.0.1:5180", "http://localhost:5180"}
+
+
 def validate(values, fields):
     cleaned = {}
     for entry in fields:
         name, label, kind = entry["name"], entry["label"], entry["kind"]
-        if name not in values or (entry["required"] and values[name] == ""):
+        if name not in values or values[name] == "":
             if entry["required"]:
                 return {}, f"Enter a value for {label}."
             continue
@@ -141,6 +146,13 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def from_the_screen(self):
+        origin = self.headers.get("Origin")
+        json_type = self.headers.get("Content-Type", "").split(";")[0].strip() == "application/json"
+        return (self.headers.get("Host") in ALLOWED_HOSTS
+                and (origin is None or origin in ALLOWED_ORIGINS)
+                and json_type)
+
     def do_GET(self):
         if self.path == "/api/actions":
             self.send_json(200, ACTIONS)
@@ -150,6 +162,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if self.path != "/api/run":
             self.send_json(404, {"error": "This endpoint does not exist."})
+            return
+        if not self.from_the_screen():
+            self.send_json(403, {"error": "Only the screen on this Mac may send requests."})
             return
         try:
             length = int(self.headers.get("Content-Length", "0"))

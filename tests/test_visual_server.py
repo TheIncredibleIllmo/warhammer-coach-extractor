@@ -23,12 +23,13 @@ class VisualServerTests(unittest.TestCase):
         self.file = self.folder / "an empty file; $test"
         self.file.touch()
 
-    def request(self, path, body=None):
+    def request(self, path, body=None, headers=None):
         if body is None:
-            wire = f"GET {path} HTTP/1.1\r\nHost: localhost\r\n\r\n".encode()
+            wire = f"GET {path} HTTP/1.1\r\nHost: localhost:8765\r\n\r\n".encode()
         else:
             data = json.dumps(body).encode()
-            wire = (f"POST {path} HTTP/1.1\r\nHost: localhost\r\n"
+            extra = "".join(f"{name}: {value}\r\n" for name, value in (headers or {}).items())
+            wire = (f"POST {path} HTTP/1.1\r\nHost: localhost:8765\r\n{extra}"
                     f"Content-Type: application/json\r\nContent-Length: {len(data)}\r\n\r\n"
                     ).encode() + data
         connection = mock.Mock()
@@ -121,6 +122,23 @@ class VisualServerTests(unittest.TestCase):
                 self.assertIsInstance(result["error"], str)
                 self.assertTrue(result["error"])
         self.run_script.assert_not_called()
+
+    def test_refuses_a_request_from_another_site_without_running_a_script(self):
+        status, body = self.request("/api/run", {"action": "ask", "values": {"question": "x"}},
+                                    {"Origin": "https://example.com"})
+        self.assertEqual(status, 403)
+        self.run_script.assert_not_called()
+
+    def test_refuses_a_request_that_is_not_json(self):
+        status, _ = self.request("/api/run", {"action": "ask", "values": {"question": "x"}},
+                                 {"Content-Type": "text/plain"})
+        self.assertEqual(status, 403)
+        self.run_script.assert_not_called()
+
+    def test_leaves_out_an_optional_choice_left_blank(self):
+        status, _ = self.request("/api/run", {"action": "ask", "values": {"question": "x", "faction": ""}})
+        self.assertEqual(status, 200)
+        self.assertNotIn("--faction", self.run_script.call_args.args[0])
 
     def test_expands_home_in_paths(self):
         with mock.patch.dict("os.environ", {"HOME": str(self.folder)}):

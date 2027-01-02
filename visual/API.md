@@ -4,7 +4,7 @@ A screen for the owner's extractor scripts. It runs only on this Mac, on the loo
 
 ## Parts
 - `visual/server.py`: Python standard library only. Serves the API on `127.0.0.1:8765`, and no other address.
-- `visual/web/`: React 19, TypeScript, Vite, MUI 5 (`@mui/material@^5`, `@mui/icons-material@^5`, `@emotion/react`, `@emotion/styled`). Dev server on port 5173; `/api` is proxied to `127.0.0.1:8765`.
+- `visual/web/`: React 19, TypeScript, Vite, MUI 5 (`@mui/material@^5`, `@mui/icons-material@^5`, `@emotion/react`, `@emotion/styled`). Dev server on port 5180; `/api` is proxied to `127.0.0.1:8765`.
 - `visual/README.md`: how to start both.
 
 ## Actions
